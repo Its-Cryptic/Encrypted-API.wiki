@@ -1,3 +1,22 @@
-Image
-![](https://i.gyazo.com/72a18bc5098427141ff4a1073172d4fd.mp4)
-Video
+To begin with using .obj models inside of a renderer you first must register a custom model.
+
+Create a model file that extends ObjModel
+```java
+public class IcoSphereModel extends ObjModel {
+    public static IcoSphereModel INSTANCE = new IcoSphereModel();
+
+    @Override
+    public ResourceLocation getModelLocation() {
+        return new ResourceLocation("modid", "ico_sphere");
+    }
+}
+```
+Place the ico_sphere.obj file in `assets/modid/obj/ico_sphere.obj`
+
+Now you must register your model class by placing the model in the constructor.
+Heres an example:
+```java
+    public Aspect() {
+        ObjModelRegistry.registerModel(MonkeyModel.INSTANCE);
+    }
+```
