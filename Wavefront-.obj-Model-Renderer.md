@@ -20,3 +20,8 @@ Heres an example:
         ObjModelRegistry.registerModel(MonkeyModel.INSTANCE);
     }
 ```
+
+Now you can use the model in any renderer by calling 
+```java
+IcoSphere.INSTANCE.renderModel(poseStack, vertexConsumer);
+```
