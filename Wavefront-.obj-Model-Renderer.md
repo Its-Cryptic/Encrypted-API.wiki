@@ -25,3 +25,9 @@ Now you can use the model in any renderer by calling
 ```java
 IcoSphere.INSTANCE.renderModel(poseStack, vertexConsumer);
 ```
+
+You can also render faces individually by using
+```java
+IcoSphere.INSTANCE.faces.forEach(face -> {
+     face.renderTriangle(poseStack, vertexConsumer, packedLight);
+})
