@@ -2,7 +2,7 @@ To begin with using .obj models inside of a renderer you first must register a c
 
 Create a model file that extends ObjModel
 ```java
-public class IcoSphereModel extends ObjModel {
+public class IcoSphereModel extends ObjeeectModel {
     public static IcoSphereModel INSTANCE = new IcoSphereModel();
 
     @Override
