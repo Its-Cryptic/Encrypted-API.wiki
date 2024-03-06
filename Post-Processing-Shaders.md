@@ -135,12 +135,9 @@ Now when you launch the game everything should be pink!
 ## Tips
 If you want to be able to turn your shader on and off you can use
 ```java
-TintPostProcessor.INSTANCE.setActive(true);
+TintPostProcessor.INSTANCE.setActive(boolean);
 ```
-```java
-TintPostProcessor.INSTANCE.setActive(false);
-```
-To toggle the shader on and off you can use the following code snippet:
+To toggle the shader on and off you can use
 ```java
 TintPostProcessor.INSTANCE.setActive(!TintPostProcessor.INSTANCE.isActive());
 ```
