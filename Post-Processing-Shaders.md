@@ -1,13 +1,11 @@
-
-# Post Processing Shaders
 A post processing shader is a type of shader applied to the game's render output after the scene has been rendered, but before the final display on the screen. This allows you to modify the final image that is displayed in many ways. You can read up on minecraft shaders [here](https://docs.google.com/document/d/15TOAOVLgSNEoHGzpNlkez5cryH3hFF3awXL5Py81EMk/edit).
 
-## Basic Post Processing Shaders
+# Basic Post Processing Shaders
 Lodestone introduces the [`PostProcessor`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/PostProcessor.java) class, designed to facilitate the integration of post-processing shaders into Minecraft, allowing you to get started with post processing shaders within minutes.
 
 In this guide I will walk you through creating a shader that will tint your screen pink.
 
-### Setup
+## Setup
 To begin, create a new class that extends Lodestone's [`PostProcessor`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/PostProcessor.java) class, see example below.
 ```java
 package dev.cryptic.aspect.client.shader.lodestone.post;  
@@ -42,7 +40,7 @@ public ResourceLocation getPostChainLocation() {
     return new ResourceLocation(Aspect.MOD_ID, "tint_post");
 }
 ```
-### Register Post Processor
+## Register Post Processor
 Now you must register your new post processor using [`PostProcessorHandler`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/PostProcessHandler.java), this will happen in the `FMLClientSetupEvent`, see example below.
 ```java
 @Mod.EventBusSubscriber(modid = Aspect.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)  
@@ -54,7 +52,7 @@ public class ClientModEvents
     }  
 }
 ```
-### Create your "Post" JSON file
+## Create your "Post" JSON file
 Now your TintPostProcessor is registered! However nothing will happen just yet because we have not created the post file and program.
 Remember how we had to define a ResourceLocation earlier in the method `getPostChainLocation()`?
 In my example I used 
@@ -85,7 +83,7 @@ Below is a basic Post JSON which takes in the game's render output `minecraft:ma
 ```
 Now you are done with your "Post" JSON file!
 
-### Shader Programs
+## Shader Programs
 When writing our "Post" JSON file it referenced something called `aspect:tint`, this is whats called a program. Essentially it is a function that we pass `minecraft:main` into before it returns the out target of `final`.
 Now this is where the real magic happens.
 In `assets/aspect/shaders/program/` create a new JSON file called `tint.json`
@@ -134,7 +132,7 @@ void main() {
 }
 ```
 Now when you launch the game everything should be pink!
-### Tips
+## Tips
 If you want to be able to turn your shader on and off you can use
 ```java
 TintPostProcessor.INSTANCE.setActive(true);
@@ -172,5 +170,5 @@ public class TintPostProcessor extends PostProcessor {
 }
 ```
 
-## Advanced Post Processing Shaders (WIP)
+# Advanced Post Processing Shaders (WIP)
 This part of the wiki is currently on hiatus until I can learn how to use [`MultiInstancePostProcessor`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/MultiInstancePostProcessor.java) and [`DynamicShaderFxInstance`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/DynamicShaderFxInstance.java)
