@@ -172,6 +172,8 @@ Lodestone introduces the [`MultiInstancePostProcessor`](https://github.com/Lodes
 
 In this guide, we'll walk through creating a multi-instance post-processing shader that applies a glowing effect to specific areas in the world.
 
+For this example you will need to utilize the Depth Buffer, you can follow [this tutorial](https://github.com/LodestarMC/Lodestone/wiki/Post-Processing-Shaders#accessing-the-depth-buffer) for more information.
+
 ## Setup
 
 ### Create DynamicShaderFxInstance
@@ -281,7 +283,6 @@ Your `glow.json` file should define 2 new uniforms, a DataBuffer and InstanceCou
   "samplers": [
       { "name": "DiffuseSampler" }, 
       { "name": "MainDepthSampler" }
-
   ],
   "uniforms": [
       { "name": "DataBuffer", "type": "int", "count": 1, "values": [ 0 ] }, 
@@ -371,3 +372,67 @@ Vector3f center = new Vector3f(0, 0, 0);
 Vector3f color = new Vector3f(1, 0, 1);
 GlowPostProcessor.INSTANCE.addInstance(new LightingFx(center, color));
 ```
+
+# Accessing the Depth Buffer
+A Depth Buffer is a type of image that stores the depth of each pixel in the scene.
+
+This is useful for post processing shaders as it allows you to create effects such as depth of field, fog, and more.
+![](https://i.imgur.com/kV4nqnE.png)
+
+Lodestone takes care of copying the Depth Buffer so you can utilize it inside of your post processing shaders. To allow your shader program to access the depth buffer you must add "depthMain" to the targets in your "Post" JSON file.
+
+You will also need to add an auxtarget pointed at depthMain:depth in your "Post" JSON file.
+```json
+{
+    "targets": [
+        "final",
+        "depthMain"
+    ],
+    "passes": [
+        {
+            "name": "aspect:multi/glow",
+            "intarget": "minecraft:main",
+            "outtarget": "final",
+            "auxtargets": [
+                {
+                    "name": "MainDepthSampler",
+                    "id": "depthMain:depth"
+                }
+            ],
+            "uniforms": [
+            ]
+        },
+        {
+            "name": "blit",
+            "intarget": "final",
+            "outtarget": "minecraft:main"
+        }
+    ]
+}
+```
+Now inside of your Program JSON file, add a new Sampler with the same name as the Depth Sampler specified previously, in this case that would be "MainDepthSampler".
+```json
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha"
+  },
+  "vertex": "aspect:glow",
+  "fragment": "aspect:glow",
+  "attributes": [ "Position" ],
+  "samplers": [
+      { "name": "DiffuseSampler" }, 
+      { "name": "MainDepthSampler" }
+  ],
+  "uniforms": [
+      { "name": "InSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] }, 
+      { "name": "OutSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] }
+  ]
+}
+```
+Inside of either your vertex and/or fragment shader you now can call on MainDepthSampler as a sampler2D.
+```glsl
+uniform sampler2D MainDepthSampler;
+```
+Now you can use the depth buffer in your shader to create effects such as depth of field, fog, and more!
