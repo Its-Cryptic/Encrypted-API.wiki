@@ -167,5 +167,207 @@ public class TintPostProcessor extends PostProcessor {
 }
 ```
 
-# Advanced Post Processing Shaders (WIP)
-This part of the wiki is currently on hiatus until I can learn how to use [`MultiInstancePostProcessor`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/MultiInstancePostProcessor.java) and [`DynamicShaderFxInstance`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/DynamicShaderFxInstance.java)
+# Multi-Instance Post Processing Shaders
+Lodestone introduces the [`MultiInstancePostProcessor`](https://github.com/LodestarMC/Lodestone/blob/1.20/src/main/java/team/lodestar/lodestone/systems/postprocess/MultiInstancePostProcessor.java) class, which extends the functionality of the [`PostProcessor`](https://github.com/LodestarMC/Lodestone/blob/main/src/main/java/team/lodestar/lodestone/systems/postprocess/PostProcessor.java) allowing developers to easily create multiple instances of a post-processing effect with just one shader applied. This is done by creating instances of a [`DynamicShaderFxInstance`](https://github.com/LodestarMC/Lodestone/blob/1.20/src/main/java/team/lodestar/lodestone/systems/postprocess/DynamicShaderFxInstance.java) which is then added to your MultiInstancePostProcessor. Then the processor will compile every uniform expressed as floats into a single DataBuffer that is then passed to the shader.
+
+In this guide, we'll walk through creating a multi-instance post-processing shader that applies a glowing effect to specific areas in the world.
+
+## Setup
+
+### Create DynamicShaderFxInstance
+
+Start by creating a class that extends `DynamicShaderFxInstance`. This class will represent a single instance of your shader effect and will contain the necessary uniforms: `center`, `color`
+
+```java
+package dev.cryptic.aspect.client.shader.lodestone.post.multi.glow;
+
+import org.joml.Vector3f;
+import team.lodestar.lodestone.systems.postprocess.DynamicShaderFxInstance;
+import java.util.function.BiConsumer;
+
+public class LightingFx extends DynamicShaderFxInstance {
+    public Vector3f center;
+    public Vector3f color;
+
+    public LightingFx(Vector3f center, Vector3f color) {
+        this.center = center;
+        this.color = color;
+    }
+
+    @Override
+    public void writeDataToBuffer(BiConsumer<Integer, Float> writer) {
+        writer.accept(0, center.x());
+        writer.accept(1, center.y());
+        writer.accept(2, center.z());
+        writer.accept(3, color.x());
+        writer.accept(4, color.y());
+        writer.accept(5, color.z());
+    }
+}
+```
+
+### Create MultiInstancePostProcessor
+
+Next, create a class that extends `MultiInstancePostProcessor`. This class will manage all instances of your shader effect.
+
+```java
+package dev.cryptic.aspect.client.shader.lodestone.post.multi.glow;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.cryptic.aspect.Aspect;
+import team.lodestar.lodestone.systems.postprocess.MultiInstancePostProcessor;
+import net.minecraft.client.renderer.EffectInstance;
+import net.minecraft.resources.ResourceLocation;
+
+public class GlowPostProcessor extends MultiInstancePostProcessor<LightingFx> {
+    public static final GlowPostProcessor INSTANCE = new GlowPostProcessor();
+    private EffectInstance effectGlow;
+
+    @Override
+    public ResourceLocation getPostChainLocation() {
+        return new ResourceLocation(Aspect.MOD_ID, "glow");
+    }
+    // Max amount of FxInstances that can be added to the post processor at once
+    @Override
+    protected int getMaxInstances() {
+        return 16;
+    }
+    
+    // We passed in a total of 6 floats/uniforms to the shader inside our LightingFx class so this should return 6, will crash if it doesn't match
+    @Override
+    protected int getDataSizePerInstance() {
+        return 6;
+    }
+
+    @Override
+    public void init() {
+        super.init();
+        if (postChain != null) {
+            effectGlow = effects[0];
+        }
+    }
+
+    @Override
+    public void beforeProcess(PoseStack viewModelStack) {
+        super.beforeProcess(viewModelStack);
+        setDataBufferUniform(effectGlow, "DataBuffer", "InstanceCount");
+    }
+}
+```
+
+### Register Your MultiInstancePostProcessor
+```java
+@Mod.EventBusSubscriber(modid = Aspect.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class ClientModEvents {
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        PostProcessHandler.addInstance(GlowPostProcessor.INSTANCE);
+    }
+}
+```
+
+### Retrieving Uniforms in Shader
+Your `glow.json` file should define 2 new uniforms, a DataBuffer and InstanceCount both as `"type": "int"` 
+```json
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha"
+  },
+  "vertex": "aspect:glow",
+  "fragment": "aspect:glow",
+  "attributes": [ "Position" ],
+  "samplers": [
+      { "name": "DiffuseSampler" }, 
+      { "name": "MainDepthSampler" }
+
+  ],
+  "uniforms": [
+      { "name": "DataBuffer", "type": "int", "count": 1, "values": [ 0 ] }, 
+      { "name": "InstanceCount", "type": "int", "count": 1, "values": [ 0 ] }, 
+      { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+      { "name": "invProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+      { "name": "invViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+      { "name": "cameraPos", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+      { "name": "InSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] }, 
+      { "name": "OutSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] }
+  ]
+
+}
+```
+Now your `glow.fsh` and/or `glow.vsh` files should be able to access the DataBuffer and InstanceCount uniforms.
+Its important to note that the data buffer stores the data for all instances of the shader, so you will need to retrieve it using texelFetch.
+![](https://i.gyazo.com/d690184cc2faa24af91acd2fdea8b276.png)
+The diagram above is an example of how our `DataBuffer` is structured with two instances of our shader effect.
+
+The first 6 values are the data for the first instance, and the next 6 values are the data for the second instance.
+
+In each instance the first 3 values are the center of the effect, and the next 3 values are the color of the effect.
+
+Knowing this we can define a for loop in our fragment shader to loop through all instances of the effect.
+```glsl
+for (int instance = 0; instance < InstanceCount; instance++) {
+    int index = instance * 6; // Each instance has 6 values
+    // 0-2: center, 3-5: color
+    vec3 center = fetch3(DataBuffer, index);
+    vec3 color = fetch3(DataBuffer, index + 3);
+    
+    // Per instance logic here
+}
+```
+
+Now to complete the shader...
+
+```glsl
+#version 150
+
+#moj_import <lodestone:common.glsl>
+
+// Samplers
+uniform sampler2D DiffuseSampler;
+uniform sampler2D MainDepthSampler;
+// Multi-Instance uniforms
+uniform samplerBuffer DataBuffer;
+uniform int InstanceCount;
+// Matrices needed for world position calculation
+uniform mat4 invProjMat;
+uniform mat4 invViewMat;
+
+in vec2 texCoord;
+out vec4 fragColor;
+
+void main() {
+    vec4 diffuseColor = texture(DiffuseSampler, texCoord);
+    vec3 worldPos = getWorldPos(MainDepthSampler, texCoord, invProjMat, invViewMat, cameraPos);
+    // Its important to set the fragColor to the diffuseColor before applying the effect!
+    fragColor = diffuseColor;
+
+    float radius = 10.0; // Change this value to modify the falloff of the light, or make it a uniform
+    for (int instance = 0; instance < InstanceCount; instance++) {
+        int index = instance * 6;// Each instance has 6 values
+        // 0-2: center, 3-5: color
+        vec3 center = fetch3(DataBuffer, index);
+        vec3 color = fetch3(DataBuffer, index + 3);
+
+        float distance = length(worldPos - center);
+        if (distance <= radius) {
+            float falloff = 1.0 - clamp(distance / radius, 0.0, 1.0);
+            fragColor.rgb *= (color * falloff + 1.0);
+        }
+    }
+}
+```
+Its important that you import Lodestone's [common functions](https://github.com/LodestarMC/Lodestone/blob/1.20/src/main/resources/assets/lodestone/shaders/include/common.glsl) in your shader file or else fetch3 and getWorldPos will not work.
+```glsl
+#moj_import <lodestone:common.glsl>
+```
+
+
+### Congratulations! You have made your first Multi-Instance Post Processing Shader!
+Spawn a few instances of your shader effect in the world and watch them glow!
+```java
+Vector3f center = new Vector3f(0, 0, 0);
+Vector3f color = new Vector3f(1, 0, 1);
+GlowPostProcessor.INSTANCE.addInstance(new LightingFx(center, color));
+```
